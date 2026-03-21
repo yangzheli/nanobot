@@ -293,6 +293,23 @@ class FeishuChannel(BaseChannel):
             return
 
         import lark_oapi as lark
+
+        # Disable SSL verification (temporary workaround for SSL cert issues)
+        import ssl
+        ssl._create_default_https_context = ssl._create_unverified_context
+
+        # Monkey-patch websockets.connect to disable SSL verification
+        import websockets
+        _original_connect = websockets.connect
+        _ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        _ssl_context.check_hostname = False
+        _ssl_context.verify_mode = ssl.CERT_NONE
+
+        def _patched_connect(uri, **kwargs):
+            kwargs.setdefault('ssl', _ssl_context)
+            return _original_connect(uri, **kwargs)
+        websockets.connect = _patched_connect
+
         self._running = True
         self._loop = asyncio.get_running_loop()
 
